@@ -1,0 +1,14 @@
+{
+  "chainId": 4663,
+  "network": "Robinhood Chain",
+  "explorer": "https://robinhoodchain.blockscout.com",
+  "contracts": {
+    "AuriqVaultFactory": {
+      "address": "0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a",
+      "tx": "0x4289c9127efe8ee725bb2d631b37778544073d3bebf616dcb74a74262765ddec",
+      "source": "contracts/AuriqVault.sol",
+      "compiler": "solc 0.8.24+commit.e11b9ed9, optimizer 200, viaIR, cancun",
+      "sourcify": "https://repo.sourcify.dev/4663/0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a"
+    }
+  }
+}

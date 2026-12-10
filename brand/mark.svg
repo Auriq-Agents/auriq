@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1.5 -1.5 60 60" fill="none">
+  <defs>
+    <mask id="aq-cut" maskUnits="userSpaceOnUse" x="-2" y="-2" width="62" height="62">
+      <rect x="-2" y="-2" width="62" height="62" fill="#fff"/>
+      <path d="M28.5 35.5H39L55 54.5H44.5Z" fill="#000" stroke="#000" stroke-width="6" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <rect x="6" y="6" width="40" height="40" rx="7" stroke="#F3F1EA" stroke-width="8" mask="url(#aq-cut)"/>
+  <path d="M28.5 35.5H39L55 54.5H44.5Z" fill="#F3F1EA" stroke="#F3F1EA" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M25.5 19 32 25.5 25.5 32 19 25.5Z" fill="#F3F1EA" stroke="#F3F1EA" stroke-width="3" stroke-linejoin="round"/>
+</svg>

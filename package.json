@@ -1,0 +1,10 @@
+{
+  "name": "auriq",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fonts": "node site-src/fetch-fonts.mjs",
+    "build": "node site-src/build.mjs",
+    "serve": "node worker/local-serve.mjs"
+  }
+}
