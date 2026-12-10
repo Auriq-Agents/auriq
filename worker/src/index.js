@@ -8,7 +8,7 @@ const FACTORY = "0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a";
 const VAULT = "0xD5d0e8BbC0cf85429A8AB584d097548A19008Fa1";
 const AGENT = "0xB099cDaD8D7CBF4bA90904F5c0f577193bbc2797";
 const TREASURY = "0xC3f438DcC87B35E88A02Fb30cA1424dFE79621b2";
-const BURNER = "0xfd9501b2cddad68b7a81bf5b5347be3e943544e6";
+const BURNER = "0x141600b57aed02aa5166d69e2f21171fc175d5ef";
 const DEV_WALLET = "0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60";
 const EXPLORER = "https://robinhoodchain.blockscout.com";
 const MODEL = "gpt-4.1-mini";
@@ -75,7 +75,7 @@ const BURNER_ABI = [
   })),
   { type: "function", name: "pending", stateMutability: "view", inputs: [], outputs: [{ name: "inEscrow", type: "uint256" }, { name: "held", type: "uint256" }, { name: "reservedForBurn", type: "uint256" }] },
   { type: "function", name: "run", stateMutability: "nonpayable", inputs: [], outputs: [] },
-  { type: "event", name: "Burned", inputs: [{ name: "run", type: "uint256", indexed: true }, { name: "ethSpent", type: "uint256", indexed: false }, { name: "tokensBurned", type: "uint256", indexed: false }, { name: "totalSupplyAfter", type: "uint256", indexed: false }, { name: "onCurve", type: "bool", indexed: false }] },
+  { type: "event", name: "Burned", inputs: [{ name: "run", type: "uint256", indexed: true }, { name: "ethSpent", type: "uint256", indexed: false }, { name: "tokensBurned", type: "uint256", indexed: false }, { name: "totalSupplyAfter", type: "uint256", indexed: false }] },
   { type: "event", name: "Run", inputs: [{ name: "run", type: "uint256", indexed: true }, { name: "ethClaimed", type: "uint256", indexed: false }, { name: "ethToDev", type: "uint256", indexed: false }, { name: "ethAddedToBurn", type: "uint256", indexed: false }] },
 ];
 const ERC20_SUPPLY = [{ type: "function", name: "totalSupply", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] }];
@@ -292,7 +292,7 @@ async function rangeView(env) {
 // The official RPC answers 429 to Cloudflare Worker IPs, so public no-key providers go first.
 // They cap eth_getLogs at 100 blocks; the official one allows 10M.
 const RPCS = ["https://robinhood.drpc.org", "https://robinhood-rpc.publicnode.com", "https://robinhood.rpc.blxrbdn.com", RPC];
-const BURNER_BLOCK = 134768355n;
+const BURNER_BLOCK = 134855914n;
 const LOG_SPAN = 9_900_000n;
 const reader = (env) => createPublicClient({
   chain,
@@ -311,7 +311,7 @@ function decodeRuns(logs, at) {
     const id = Number(ev.args.run);
     const row = runs.get(id) || { run: id, tx: log.transactionHash, block: Number(log.blockNumber), at };
     if (ev.eventName === "Run") Object.assign(row, { ethClaimed: formatEther(ev.args.ethClaimed), ethToDev: formatEther(ev.args.ethToDev), ethToBurn: formatEther(ev.args.ethAddedToBurn) });
-    else Object.assign(row, { ethSpent: formatEther(ev.args.ethSpent), tokensBurned: formatEther(ev.args.tokensBurned), supplyAfter: formatEther(ev.args.totalSupplyAfter), path: ev.args.onCurve ? "curve" : "pool" });
+    else Object.assign(row, { ethSpent: formatEther(ev.args.ethSpent), tokensBurned: formatEther(ev.args.tokensBurned), supplyAfter: formatEther(ev.args.totalSupplyAfter), path: "pool" });
     runs.set(id, row);
   }
   return [...runs.values()];

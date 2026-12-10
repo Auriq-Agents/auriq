@@ -12,9 +12,9 @@ Site: [useauriq.com](https://useauriq.com)
 |---|---|---|
 | `AuriqVaultFactory` | Robinhood Chain (4663) | [`0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a`](https://robinhoodchain.blockscout.com/address/0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a) |
 | `AuriqVault` (Range house vault) | Robinhood Chain (4663) | [`0xD5d0e8BbC0cf85429A8AB584d097548A19008Fa1`](https://robinhoodchain.blockscout.com/address/0xD5d0e8BbC0cf85429A8AB584d097548A19008Fa1) |
-| `AuriqFeeBurner` | Robinhood Chain (4663) | [`0xfd9501b2cddad68b7a81bf5b5347be3e943544e6`](https://robinhoodchain.blockscout.com/address/0xfd9501b2cddad68b7a81bf5b5347be3e943544e6) |
+| `AuriqFeeBurner` | Robinhood Chain (4663) | [`0x141600b57aed02aa5166d69e2f21171fc175d5ef`](https://robinhoodchain.blockscout.com/address/0x141600b57aed02aa5166d69e2f21171fc175d5ef) |
 
-All verified on Sourcify (`exact_match`): [factory](https://repo.sourcify.dev/4663/0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a), [house vault](https://repo.sourcify.dev/4663/0xD5d0e8BbC0cf85429A8AB584d097548A19008Fa1), [fee burner](https://repo.sourcify.dev/4663/0xfd9501b2cddad68b7a81bf5b5347be3e943544e6). Details in [`deployments.json`](deployments.json) and [`range.json`](range.json).
+All verified on Sourcify (`exact_match`): [factory](https://repo.sourcify.dev/4663/0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a), [house vault](https://repo.sourcify.dev/4663/0xD5d0e8BbC0cf85429A8AB584d097548A19008Fa1), [fee burner](https://repo.sourcify.dev/4663/0x141600b57aed02aa5166d69e2f21171fc175d5ef). Details in [`deployments.json`](deployments.json) and [`range.json`](range.json).
 
 The contracts are **not audited**.
 
@@ -83,9 +83,9 @@ The house vault may only pay the house treasury: target and recipient are the ow
 
 ## Token fees
 
-The Pons creator fee recipient of $AURIQ is `AuriqFeeBurner`. Anyone can call `run()` at most once per hour. It claims the fees from the Pons fee escrow, sends 80% to the dev wallet [`0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60`](https://robinhoodchain.blockscout.com/address/0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60), and uses 20% to buy $AURIQ (on the Pons curve before graduation, in the Uniswap v4 pool after) and destroy it with `burn()`, so `totalSupply` goes down. A buy that cannot fill leaves the ETH in `burnReserve` for the next run.
+$AURIQ launches on Pons v3: the token opens straight into a Uniswap v4 pool with locked liquidity, with no bonding curve. Its creator fee recipient is `AuriqFeeBurner`. Pons sweeps fees into its escrow on its own schedule. Anyone can call `run()` at most once per hour. It claims the escrow, sends 80% to the dev wallet [`0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60`](https://robinhoodchain.blockscout.com/address/0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60), and uses 20% to buy $AURIQ in its v4 pool and destroy it with `burn()`, so `totalSupply` goes down. A buy that cannot fill leaves the ETH in `burnReserve` for the next run.
 
-There is no owner, pause or withdraw. The split, dev wallet and interval are fixed at deployment. `bind(token)` is one-time and only accepts the Pons launch whose fee recipient is this contract. Every run emits `Run` and `Burned`; [useauriq.com/token](https://useauriq.com/token/) lists them.
+There is no owner, pause or withdraw. The split, dev wallet and interval are fixed at deployment. `bind(token)` is one-time and only accepts the ETH-paired Pons v3 launch (factory `0x134216dE473810945cD63d6c874e7a5c42E64ced`) whose fee recipient is this contract; the hook and pool settings are read from the factory. Every run emits `Run` and `Burned`; [useauriq.com/token](https://useauriq.com/token/) lists them.
 
 `node contracts/simulate-burner.mjs <ponsToken>` runs the buy-and-burn path against live chain state with `eth_call`, sending nothing.
 

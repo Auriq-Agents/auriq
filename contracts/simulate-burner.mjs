@@ -25,22 +25,25 @@ const H = out.contracts["test/FeeBurnerHarness.sol"].FeeBurnerHarness;
 const abi = H.abi;
 const bytecode = "0x" + H.evm.bytecode.object;
 
-const FACTORY = "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e";
+// Pons v3 launch factory: tokens open straight into a Uniswap v4 pool, no curve.
+const FACTORY = "0x134216dE473810945cD63d6c874e7a5c42E64ced";
 const client = createPublicClient({ transport: http("https://rpc.mainnet.chain.robinhood.com") });
 const fAbi = parseAbi([
   "struct L { address token; address curve; address deployer; address creatorFeeRecipient; address pairToken; uint256 graduationThreshold; uint24 poolFee; int24 tickSpacing; uint16 creatorTaxBps; bool buybackEnabled; uint8 phase; uint256 sweptQuote; uint256 sweptTokens; uint256 sweptAt; bool exists; }",
   "function getLaunchedToken(address) view returns (L)",
-  "function memeHook() view returns (address)",
+  "function hookOf(address) view returns (address)",
 ]);
-const cAbi = parseAbi(["function graduated() view returns (bool)"]);
 const SIM_FROM = "0x00000000000000000000000000000000000b0a12";
 const value = parseEther(process.env.SIM_ETH || "0.001");
 
-const hook = await client.readContract({ address: FACTORY, abi: fAbi, functionName: "memeHook" });
 for (const t of process.argv.slice(2)) {
   const l = await client.readContract({ address: FACTORY, abi: fAbi, functionName: "getLaunchedToken", args: [t] });
-  const graduated = await client.readContract({ address: l.curve, abi: cAbi, functionName: "graduated" });
-  const data = encodeDeployData({ abi, bytecode, args: [t, l.curve, l.poolFee, l.tickSpacing, hook, graduated] });
+  if (!l.exists || l.curve !== "0x0000000000000000000000000000000000000000") {
+    console.log(t, "not a Pons v3 launch");
+    continue;
+  }
+  const hook = await client.readContract({ address: FACTORY, abi: fAbi, functionName: "hookOf", args: [t] });
+  const data = encodeDeployData({ abi, bytecode, args: [t, l.poolFee, l.tickSpacing, hook] });
   try {
     await client.call({ account: SIM_FROM, data, value, stateOverride: [{ address: SIM_FROM, balance: parseEther("10") }] });
     console.log(t, "unexpected: no Result revert");
@@ -48,8 +51,8 @@ for (const t of process.argv.slice(2)) {
     const raw = e.walk?.((x) => x?.data)?.data ?? e.data;
     try {
       const r = decodeErrorResult({ abi, data: raw });
-      const [spent, burned, onCurve, before, after] = r.args;
-      console.log(`${t} phase=${l.phase} graduated=${graduated} path=${onCurve ? "curve" : "v4 pool"} spent=${formatEther(spent)} ETH burned=${formatEther(burned)} supply ${formatEther(before)} -> ${formatEther(after)} (drop ${formatEther(before - after)}) ${before - after === burned && burned > 0n ? "OK" : "FAIL"}`);
+      const [spent, burned, before, after] = r.args;
+      console.log(`${t} v3 pool fee=${l.poolFee} tickSpacing=${l.tickSpacing} spent=${formatEther(spent)} ETH burned=${formatEther(burned)} supply ${formatEther(before)} -> ${formatEther(after)} (drop ${formatEther(before - after)}) ${before - after === burned && burned > 0n ? "OK" : "FAIL"}`);
     } catch {
       console.log(t, "call failed:", e.shortMessage || e.message);
     }

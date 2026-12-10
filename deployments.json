@@ -17,14 +17,19 @@
       "sourcify": "https://repo.sourcify.dev/4663/0xD5d0e8BbC0cf85429A8AB584d097548A19008Fa1"
     },
     "AuriqFeeBurner": {
-      "address": "0xfd9501b2cddad68b7a81bf5b5347be3e943544e6",
-      "tx": "0x1d38aa2f6474d4425d35b2f84beace006b9d451b2d72234ba5095dedf27fc6ae",
-      "block": 134768355,
+      "address": "0x141600b57aed02aa5166d69e2f21171fc175d5ef",
+      "tx": "0x4dfaa9972fe06db0a4484446dfebd4fc3a1bcc277a60613119cb6c69bcf5f710",
+      "block": 134855914,
       "source": "contracts/AuriqFeeBurner.sol",
       "constructorArgs": { "devWallet": "0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60" },
-      "split": "20% buy and burn $AURIQ, 80% dev wallet; run() permissionless, once per hour; no owner",
+      "ponsFactory": "0x134216dE473810945cD63d6c874e7a5c42E64ced (Pons v3, no bonding curve)",
+      "split": "20% buy and burn $AURIQ in its Uniswap v4 pool, 80% dev wallet; run() permissionless, once per hour; no owner",
       "compiler": "solc 0.8.24+commit.e11b9ed9, optimizer 200, viaIR, cancun",
-      "sourcify": "https://repo.sourcify.dev/4663/0xfd9501b2cddad68b7a81bf5b5347be3e943544e6"
+      "sourcify": "https://repo.sourcify.dev/4663/0x141600b57aed02aa5166d69e2f21171fc175d5ef"
+    },
+    "AuriqFeeBurner (v2, unused)": {
+      "address": "0xfd9501b2cddad68b7a81bf5b5347be3e943544e6",
+      "note": "Built for the Pons v2 bonding-curve factory before Auriq moved to Pons v3. Never bound to a token, holds nothing."
     }
   }
 }

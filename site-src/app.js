@@ -472,7 +472,7 @@
               <td>${eth(r.ethClaimed)} ETH</td>
               <td>${r.ethSpent ? `${eth(r.ethSpent)} ETH` : `<span class="soft">reserved</span>`}</td>
               <td>${r.tokensBurned ? `<span class="tag exec">${esc(big(r.tokensBurned))}</span>` : `<span class="soft">—</span>`}</td>
-              <td class="s">${r.path === "pool" ? "v4 pool" : r.path === "curve" ? "Pons curve" : "—"}</td>
+              <td class="s">${r.ethSpent ? "v4 pool" : "—"}</td>
               <td>${txLink(r.tx)}</td></tr>`
           )
           .join("")

@@ -12,11 +12,6 @@ interface IPonsFeeEscrow {
     function claim() external returns (uint256);
 }
 
-interface IPonsCurve {
-    function graduated() external view returns (bool);
-    function buy(uint256 quoteIn, uint256 minTokensOut, address recipient) external payable returns (uint256);
-}
-
 interface IPonsFactory {
     struct LaunchedToken {
         address token;
@@ -37,7 +32,7 @@ interface IPonsFactory {
     }
 
     function getLaunchedToken(address token) external view returns (LaunchedToken memory);
-    function memeHook() external view returns (address);
+    function hookOf(address token) external view returns (address);
     function feeEscrow() external view returns (address);
 }
 
@@ -45,31 +40,23 @@ interface IUniversalRouter {
     function execute(bytes calldata commands, bytes[] calldata inputs, uint256 deadline) external payable;
 }
 
-/// @title Auriq fee burner
-/// @notice Receives the $AURIQ creator fees from Pons. Once per hour anyone can call run(): it claims the
-///         fees, sends 80% to the dev wallet and uses 20% to buy $AURIQ and burn it with ERC20Burnable.burn,
-///         so totalSupply goes down. There is no owner and nothing can be changed after deployment.
-/// @dev bind() is permissionless and one-time: it only succeeds for the token whose Pons creator fee
-///      recipient is this contract, and reads the curve, pool and escrow from the Pons factory.
+/// @dev Buy-and-burn through the launch's Uniswap v4 pool. Shared by the burner and the simulation harness.
 abstract contract FeeBurnerCore {
     IUniversalRouter public constant ROUTER = IUniversalRouter(0x8876789976dEcBfCbBbe364623C63652db8C0904);
     uint256 public constant BPS = 10_000;
 
     IERC20Burnable public token;
-    IPonsCurve public curve;
     address public hook;
     uint24 public poolFee;
     int24 public tickSpacing;
 
-    /// @notice ETH set aside for burning that has not been spent yet (for example while the curve graduates)
+    /// @notice ETH set aside for burning that has not been spent yet (for example when a buy could not fill)
     uint256 public burnReserve;
     uint256 public totalEthToDev;
     uint256 public totalEthSpentOnBurns;
     uint256 public totalTokensBurned;
     uint256 public runs;
     bool private _locked;
-
-    event Burned(uint256 indexed run, uint256 ethSpent, uint256 tokensBurned, uint256 totalSupplyAfter, bool onCurve);
 
     struct PoolKey {
         address currency0;
@@ -96,25 +83,19 @@ abstract contract FeeBurnerCore {
 
     receive() external payable {}
 
-    /// @dev Spends up to `amount` ETH on $AURIQ and burns everything this contract holds. Returns the ETH
-    ///      actually spent (the curve refunds what it cannot fill at graduation) and the tokens burned.
-    ///      A failed buy spends nothing, so the ETH stays for the next attempt.
-    function _buyAndBurn(uint256 amount, bool graduated) internal returns (uint256 spent, uint256 burned, bool onCurve) {
+    /// @dev Spends `amount` ETH on the token and burns everything this contract holds. A swap that cannot
+    ///      fill reverts inside the router and spends nothing, so the ETH stays for the next attempt.
+    function _buyAndBurn(uint256 amount) internal returns (uint256 spent, uint256 burned) {
         uint256 before = address(this).balance;
-        if (!graduated) {
-            onCurve = true;
-            try curve.buy{value: amount}(amount, 0, address(this)) {} catch {}
-        } else {
-            (bytes memory commands, bytes[] memory inputs) = _poolSwap(amount);
-            try ROUTER.execute{value: amount}(commands, inputs, block.timestamp) {} catch {}
-        }
+        (bytes memory commands, bytes[] memory inputs) = _poolSwap(amount);
+        try ROUTER.execute{value: amount}(commands, inputs, block.timestamp) {} catch {}
         spent = before - address(this).balance;
 
         burned = token.balanceOf(address(this));
         if (burned > 0) token.burn(burned);
     }
 
-    // V4_SWAP: SWAP_EXACT_IN_SINGLE, SETTLE_ALL (ETH), TAKE_ALL ($AURIQ to this contract)
+    // V4_SWAP: SWAP_EXACT_IN_SINGLE, SETTLE_ALL (ETH), TAKE_ALL (token to this contract)
     function _poolSwap(uint256 amount) private view returns (bytes memory commands, bytes[] memory inputs) {
         bytes[] memory params = new bytes[](3);
         params[0] = abi.encode(
@@ -135,8 +116,15 @@ abstract contract FeeBurnerCore {
     }
 }
 
+/// @title Auriq fee burner
+/// @notice Receives the $AURIQ creator fees from Pons v3. Once per hour anyone can call run(): it claims the
+///         fees, sends 80% to the dev wallet and uses 20% to buy $AURIQ in its Uniswap v4 pool and burn it
+///         with ERC20Burnable.burn, so totalSupply goes down. There is no owner and nothing can be changed
+///         after deployment.
+/// @dev bind() is permissionless and one-time: it only succeeds for the ETH-paired Pons v3 launch whose creator
+///      fee recipient is this contract, and reads the hook, pool settings and escrow from the Pons factory.
 contract AuriqFeeBurner is FeeBurnerCore {
-    IPonsFactory public constant FACTORY = IPonsFactory(0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e);
+    IPonsFactory public constant FACTORY = IPonsFactory(0x134216dE473810945cD63d6c874e7a5c42E64ced);
     uint256 public constant BURN_BPS = 2_000;
     uint256 public constant INTERVAL = 1 hours;
 
@@ -144,29 +132,30 @@ contract AuriqFeeBurner is FeeBurnerCore {
     IPonsFeeEscrow public feeEscrow;
     uint256 public lastRun;
 
-    event Bound(address indexed token, address indexed curve, address hook, address feeEscrow);
+    event Bound(address indexed token, address hook, uint24 poolFee, int24 tickSpacing, address feeEscrow);
     event Run(uint256 indexed run, uint256 ethClaimed, uint256 ethToDev, uint256 ethAddedToBurn);
+    event Burned(uint256 indexed run, uint256 ethSpent, uint256 tokensBurned, uint256 totalSupplyAfter);
 
     constructor(address devWallet_) {
         require(devWallet_ != address(0), "zero dev wallet");
         devWallet = devWallet_;
     }
 
-    /// @notice Links this contract to the Pons launch that pays its creator fees here. Callable once, by anyone.
+    /// @notice Links this contract to the Pons v3 launch that pays its creator fees here. Callable once, by anyone.
     function bind(address token_) external {
         require(address(token) == address(0), "already bound");
         IPonsFactory.LaunchedToken memory l = FACTORY.getLaunchedToken(token_);
         require(l.exists, "not a Pons launch");
+        require(l.curve == address(0), "not a v3 launch");
         require(l.creatorFeeRecipient == address(this), "fees not routed here");
         require(l.pairToken == address(0), "not an ETH pair");
 
         token = IERC20Burnable(token_);
-        curve = IPonsCurve(l.curve);
+        hook = FACTORY.hookOf(token_);
         poolFee = l.poolFee;
         tickSpacing = l.tickSpacing;
-        hook = FACTORY.memeHook();
         feeEscrow = IPonsFeeEscrow(FACTORY.feeEscrow());
-        emit Bound(token_, l.curve, hook, address(feeEscrow));
+        emit Bound(token_, hook, poolFee, tickSpacing, address(feeEscrow));
     }
 
     /// @notice Claims fees, pays the dev wallet and burns. Anyone can call it, at most once per hour.
@@ -192,17 +181,12 @@ contract AuriqFeeBurner is FeeBurnerCore {
         }
 
         if (burnReserve == 0) return;
-        // While the curve is graduating neither path can buy, so the reserve waits for the next run.
-        uint8 phase = FACTORY.getLaunchedToken(address(token)).phase;
-        bool graduated = curve.graduated();
-        if (graduated && phase != 2) return;
-
-        (uint256 spent, uint256 burned, bool onCurve) = _buyAndBurn(burnReserve, graduated);
+        (uint256 spent, uint256 burned) = _buyAndBurn(burnReserve);
         if (spent == 0 && burned == 0) return;
         burnReserve -= spent;
         totalEthSpentOnBurns += spent;
         totalTokensBurned += burned;
-        emit Burned(id, spent, burned, token.totalSupply(), onCurve);
+        emit Burned(id, spent, burned, token.totalSupply());
     }
 
     /// @notice Seconds until run() can be called again (0 when it is callable now).
