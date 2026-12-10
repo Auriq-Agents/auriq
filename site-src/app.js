@@ -410,4 +410,84 @@
 
   loadRange();
   if ($("[data-range-root]")) setInterval(loadRange, 15000);
+
+  /* token */
+  const num = (v, d = 0) => (v == null ? "—" : Number(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: 0 }));
+  const eth = (v) => (v == null ? "—" : Number(v) === 0 ? "0" : Number(v) < 0.0001 ? "<0.0001" : num(v, 4));
+  const big = (v) => {
+    const n = Number(v || 0);
+    if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+    if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
+    if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+    return num(n, 0);
+  };
+  const mins = (s) => (s <= 0 ? "due" : s < 60 ? `${s}s` : `${Math.ceil(s / 60)} min`);
+  const fillToken = (d) => {
+    const st = $("#token-status");
+    if (st) {
+      st.className = `pill ${d.token ? "live" : "preview"}`;
+      st.innerHTML = d.stale ? `<i></i>Cached · read ${ago(d.readAt)}` : d.token ? `<i></i>Live · chain ${d.chainId}` : `<i></i>Waiting for launch`;
+    }
+    const set = (id, v) => {
+      const n = $(id);
+      if (n) n.textContent = v;
+    };
+    set("#t-burned", big(d.totals?.tokensBurned));
+    set("#t-eth", eth(d.totals?.ethSpentOnBurns));
+    set("#t-runs", num(d.runs));
+    set("#t-next", d.token ? mins(d.secondsUntilNextRun) : "—");
+    const kv = (id, rows) => {
+      const el = $(id);
+      if (el) el.innerHTML = rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("");
+    };
+    const b = d.burner || {};
+    kv("#burner-kv", [
+      ["Contract", addrLink(b.address)],
+      ["Dev wallet", addrLink(b.devWallet)],
+      ["Split", "20% burn · 80% dev"],
+      ["Pending", `${eth(Number(d.pending?.inEscrow || 0) + Number(d.pending?.held || 0))} ETH`],
+      ["Paid to dev", `${eth(d.totals?.ethToDev)} ETH`],
+    ]);
+    kv("#token-kv", d.token
+      ? [
+          ["Token", `<a class="mono" href="${EXPLORER}/token/${esc(d.token)}" target="_blank" rel="noopener">${esc(short(d.token))}</a>`],
+          ["Supply", d.totalSupply ? esc(num(d.totalSupply, 0)) : `<span class="soft">—</span>`],
+          ["Burned", esc(num(d.totals?.tokensBurned, 0))],
+          ["Burn method", "burn() · supply drops"],
+        ]
+      : [
+          ["Token", `<span class="soft">Not launched yet</span>`],
+          ["Binding", `<span class="soft">in the launch block</span>`],
+          ["Burn method", "burn() · supply drops"],
+        ]);
+    const body = $("#burns");
+    if (!body) return;
+    const rows = (d.history || []).filter((r) => r.tokensBurned || r.ethClaimed);
+    body.innerHTML = rows.length
+      ? rows
+          .map(
+            (r) => `<tr>
+              <td class="t">${r.at ? ago(r.at) : ""}</td>
+              <td class="s">#${esc(r.run)}</td>
+              <td>${eth(r.ethClaimed)} ETH</td>
+              <td>${r.ethSpent ? `${eth(r.ethSpent)} ETH` : `<span class="soft">reserved</span>`}</td>
+              <td>${r.tokensBurned ? `<span class="tag exec">${esc(big(r.tokensBurned))}</span>` : `<span class="soft">—</span>`}</td>
+              <td class="s">${r.path === "pool" ? "v4 pool" : r.path === "curve" ? "Pons curve" : "—"}</td>
+              <td>${txLink(r.tx)}</td></tr>`
+          )
+          .join("")
+      : `<tr><td class="empty" colspan="7">${d.token ? "No runs yet. The first run claims fees after the first trades." : "No burns yet. The burner binds to $AURIQ at launch."}</td></tr>`;
+    if (d.history == null) body.insertAdjacentHTML("beforeend", `<tr><td class="empty" colspan="7">Burn history is temporarily unavailable from Blockscout. Totals above are read from the contract.</td></tr>`);
+  };
+  const loadToken = async () => {
+    if (!$("[data-token-root]")) return;
+    try {
+      fillToken(await api("/v1/token"));
+    } catch {
+      const st = $("#token-status");
+      if (st) st.innerHTML = `<i></i>Chain read failed · retrying`;
+    }
+  };
+  loadToken();
+  if ($("[data-token-root]")) setInterval(loadToken, 30000);
 })();

@@ -1,6 +1,6 @@
 import {
   createPublicClient, createWalletClient, http, defineChain, encodeFunctionData, parseEther, formatEther,
-  parseEventLogs, hexToString, isAddress, isHex, getAddress,
+  parseEventLogs, hexToString, isAddress, isHex, getAddress, decodeEventLog, zeroAddress, fallback,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
@@ -8,6 +8,8 @@ const FACTORY = "0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a";
 const VAULT = "0xD5d0e8BbC0cf85429A8AB584d097548A19008Fa1";
 const AGENT = "0xB099cDaD8D7CBF4bA90904F5c0f577193bbc2797";
 const TREASURY = "0xC3f438DcC87B35E88A02Fb30cA1424dFE79621b2";
+const BURNER = "0xfd9501b2cddad68b7a81bf5b5347be3e943544e6";
+const DEV_WALLET = "0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60";
 const EXPLORER = "https://robinhoodchain.blockscout.com";
 const MODEL = "gpt-4.1-mini";
 const TX_PER_DAY = 300;
@@ -67,6 +69,16 @@ const VAULT_ABI = [
   { type: "event", name: "Executed", inputs: [{ name: "agent", type: "address", indexed: true }, { name: "target", type: "address", indexed: true }, { name: "selector", type: "bytes4", indexed: false }, { name: "value", type: "uint256", indexed: false }] },
   { type: "event", name: "Blocked", inputs: [{ name: "agent", type: "address", indexed: true }, { name: "target", type: "address", indexed: true }, { name: "selector", type: "bytes4", indexed: false }, { name: "value", type: "uint256", indexed: false }, { name: "reason", type: "bytes32", indexed: false }] },
 ];
+const BURNER_ABI = [
+  ...["token", "runs", "lastRun", "burnReserve", "totalEthToDev", "totalEthSpentOnBurns", "totalTokensBurned", "secondsUntilNextRun"].map((name) => ({
+    type: "function", name, stateMutability: "view", inputs: [], outputs: [{ type: name === "token" ? "address" : "uint256" }],
+  })),
+  { type: "function", name: "pending", stateMutability: "view", inputs: [], outputs: [{ name: "inEscrow", type: "uint256" }, { name: "held", type: "uint256" }, { name: "reservedForBurn", type: "uint256" }] },
+  { type: "function", name: "run", stateMutability: "nonpayable", inputs: [], outputs: [] },
+  { type: "event", name: "Burned", inputs: [{ name: "run", type: "uint256", indexed: true }, { name: "ethSpent", type: "uint256", indexed: false }, { name: "tokensBurned", type: "uint256", indexed: false }, { name: "totalSupplyAfter", type: "uint256", indexed: false }, { name: "onCurve", type: "bool", indexed: false }] },
+  { type: "event", name: "Run", inputs: [{ name: "run", type: "uint256", indexed: true }, { name: "ethClaimed", type: "uint256", indexed: false }, { name: "ethToDev", type: "uint256", indexed: false }, { name: "ethAddedToBurn", type: "uint256", indexed: false }] },
+];
+const ERC20_SUPPLY = [{ type: "function", name: "totalSupply", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] }];
 const ERC20_APPROVE = [{ type: "function", name: "approve", stateMutability: "nonpayable", inputs: [{ name: "spender", type: "address" }, { name: "amount", type: "uint256" }], outputs: [{ type: "bool" }] }];
 const MAX_UINT = 2n ** 256n - 1n;
 
@@ -275,7 +287,160 @@ async function rangeView(env) {
   };
 }
 
+/* ---------- token & fee burner ---------- */
+
+// The official RPC answers 429 to Cloudflare Worker IPs, so public no-key providers go first.
+// They cap eth_getLogs at 100 blocks; the official one allows 10M.
+const RPCS = ["https://robinhood.drpc.org", "https://robinhood-rpc.publicnode.com", "https://robinhood.rpc.blxrbdn.com", RPC];
+const BURNER_BLOCK = 134768355n;
+const LOG_SPAN = 9_900_000n;
+const reader = (env) => createPublicClient({
+  chain,
+  transport: fallback([...(env?.RH_RPC_URL ? [env.RH_RPC_URL] : []), ...RPCS].map((u) => http(u, { retryCount: 1, retryDelay: 300, timeout: 8000 }))),
+});
+const official = createPublicClient({ chain, transport: http(RPC, { retryCount: 0, timeout: 6000 }) });
+
+function decodeRuns(logs, at) {
+  const runs = new Map();
+  for (const log of logs) {
+    let ev;
+    try {
+      ev = decodeEventLog({ abi: BURNER_ABI, data: log.data, topics: log.topics });
+    } catch { continue; }
+    if (ev.eventName !== "Run" && ev.eventName !== "Burned") continue;
+    const id = Number(ev.args.run);
+    const row = runs.get(id) || { run: id, tx: log.transactionHash, block: Number(log.blockNumber), at };
+    if (ev.eventName === "Run") Object.assign(row, { ethClaimed: formatEther(ev.args.ethClaimed), ethToDev: formatEther(ev.args.ethToDev), ethToBurn: formatEther(ev.args.ethAddedToBurn) });
+    else Object.assign(row, { ethSpent: formatEther(ev.args.ethSpent), tokensBurned: formatEther(ev.args.tokensBurned), supplyAfter: formatEther(ev.args.totalSupplyAfter), path: ev.args.onCurve ? "curve" : "pool" });
+    runs.set(id, row);
+  }
+  return [...runs.values()];
+}
+
+/** Block whose timestamp is about `ts` (seconds), found by secant steps on block time. */
+async function blockAt(pc, ts) {
+  const head = await pc.getBlock();
+  const hi = { n: head.number, t: Number(head.timestamp) };
+  if (ts >= hi.t) return hi.n;
+  const back = await pc.getBlock({ blockNumber: hi.n - 100_000n });
+  const rate = 100_000 / Math.max(1, hi.t - Number(back.timestamp));
+  let n = hi.n - BigInt(Math.round((hi.t - ts) * rate));
+  for (let i = 0; i < 6; i++) {
+    const b = await pc.getBlock({ blockNumber: n });
+    const dt = Number(b.timestamp) - ts;
+    if (Math.abs(dt) <= 1) return n;
+    n -= BigInt(Math.round(dt * rate));
+  }
+  return n;
+}
+
+// Full history from the official RPC when it answers; otherwise the logs around the latest run.
+async function fetchRuns(pc, lastRun) {
+  try {
+    const head = await official.getBlockNumber();
+    const logs = [];
+    for (let from = BURNER_BLOCK; from <= head; from += LOG_SPAN) {
+      const to = from + LOG_SPAN - 1n > head ? head : from + LOG_SPAN - 1n;
+      logs.push(...(await official.getLogs({ address: BURNER, fromBlock: from, toBlock: to })));
+    }
+    const rows = decodeRuns(logs, null);
+    await Promise.all(rows.map(async (r) => {
+      const b = await official.getBlock({ blockNumber: BigInt(r.block) }).catch(() => null);
+      r.at = b ? new Date(Number(b.timestamp) * 1000).toISOString() : null;
+    }));
+    return rows;
+  } catch {
+    const block = await blockAt(pc, lastRun);
+    const logs = [];
+    for (let from = block - 200n; from <= block + 200n; from += 100n) logs.push(...(await pc.getLogs({ address: BURNER, fromBlock: from, toBlock: from + 99n })));
+    return decodeRuns(logs, new Date(lastRun * 1000).toISOString());
+  }
+}
+
+/** Copies new Run / Burned events into KV. Safe to call repeatedly. */
+async function indexBurns(env, pc = reader(env)) {
+  const burns = await load(env, "burns", []);
+  const recorded = burns.reduce((m, r) => Math.max(m, r.run), 0);
+  const read = (functionName) => pc.readContract({ address: BURNER, abi: BURNER_ABI, functionName });
+  const [runs, lastRun] = await Promise.all([read("runs"), read("lastRun")]);
+  if (Number(runs) <= recorded) return burns;
+  const byRun = new Map(burns.map((r) => [r.run, r]));
+  for (const r of await fetchRuns(pc, Number(lastRun))) byRun.set(r.run, { ...byRun.get(r.run), ...r });
+  const merged = [...byRun.values()].sort((a, b) => b.run - a.run).slice(0, 500);
+  await save(env, "burns", merged);
+  return merged;
+}
+
+async function tokenView(env) {
+  const store = kv(env);
+  const cached = store ? await store.get("token", "json") : null;
+  if (cached && Date.now() - cached.at < 60000) return cached.data;
+  try {
+    const data = await readToken(env, reader(env));
+    if (store) await store.put("token", JSON.stringify({ at: Date.now(), data }));
+    return data;
+  } catch (e) {
+    if (cached) return { ...cached.data, stale: true, readAt: new Date(cached.at).toISOString() };
+    throw e;
+  }
+}
+
+async function readToken(env, pc) {
+  const read = (functionName) => pc.readContract({ address: BURNER, abi: BURNER_ABI, functionName });
+  const [token, runs, reserve, toDev, spent, burned, wait, pending] = await Promise.all(
+    ["token", "runs", "burnReserve", "totalEthToDev", "totalEthSpentOnBurns", "totalTokensBurned", "secondsUntilNextRun", "pending"].map(read),
+  );
+  const bound = token !== zeroAddress;
+  const [supply, history] = await Promise.all([
+    bound ? pc.readContract({ address: token, abi: ERC20_SUPPLY, functionName: "totalSupply" }).catch(() => null) : null,
+    indexBurns(env, pc).catch(() => load(env, "burns", [])),
+  ]);
+  return {
+    chainId: 4663,
+    explorer: EXPLORER,
+    burner: {
+      address: BURNER,
+      sourcify: `https://repo.sourcify.dev/4663/${BURNER}`,
+      source: "https://github.com/Auriq-Agents/auriq/blob/main/contracts/AuriqFeeBurner.sol",
+      devWallet: DEV_WALLET,
+      burnBps: 2000,
+      devBps: 8000,
+      intervalSec: 3600,
+      owner: null,
+    },
+    token: bound ? token : null,
+    totalSupply: supply == null ? null : formatEther(supply),
+    runs: Number(runs),
+    secondsUntilNextRun: Number(wait),
+    pending: { inEscrow: formatEther(pending[0]), held: formatEther(pending[1]), reservedForBurn: formatEther(reserve) },
+    totals: { ethToDev: formatEther(toDev), ethSpentOnBurns: formatEther(spent), tokensBurned: formatEther(burned) },
+    history: history.slice(0, 48),
+  };
+}
+
+// run() is permissionless; the Range agent key only pays gas.
+async function keeper(env) {
+  const pc = reader(env);
+  if (env?.AGENT_KEY) {
+    const read = (functionName) => pc.readContract({ address: BURNER, abi: BURNER_ABI, functionName });
+    const [token, wait, pending] = await Promise.all([read("token"), read("secondsUntilNextRun"), read("pending")]);
+    if (token !== zeroAddress && wait === 0n && pending[0] + pending[1] > 0n) {
+      const account = privateKeyToAccount(String(env.AGENT_KEY).trim());
+      const wallet = createWalletClient({ account, chain, transport: fallback(RPCS.map((u) => http(u, { retryCount: 1, timeout: 10000 }))) });
+      const hash = await wallet.writeContract({ address: BURNER, abi: BURNER_ABI, functionName: "run", gas: 900000n });
+      await pc.waitForTransactionReceipt({ hash, timeout: 30000 });
+      if (kv(env)) await kv(env).delete("token");
+    }
+  }
+  await indexBurns(env, pc);
+}
+
 export default {
+  async scheduled(_event, env, ctx) {
+    if (env?.RH_RPC_URL) pub = createPublicClient({ chain, transport: rpc(env) });
+    ctx.waitUntil(keeper(env).catch((e) => console.log("keeper:", errText(e))));
+  },
+
   async fetch(req, env) {
     if (env?.RH_RPC_URL) pub = createPublicClient({ chain, transport: rpc(env) });
     const url = new URL(req.url);
@@ -323,6 +488,13 @@ export default {
     }
     if (p === "/v1/policy/sample" && req.method === "GET") return json({ vault: VAULT, ...HOUSE_POLICY });
     if (p === "/v1/factory" && req.method === "GET") return json(FACTORY_INFO);
+    if (p === "/v1/token" && req.method === "GET") {
+      try {
+        return json(await tokenView(env));
+      } catch (e) {
+        return json({ error: `Chain read failed: ${errText(e)}`, burner: { address: BURNER } }, 502);
+      }
+    }
 
     if (env?.ASSETS?.fetch) return env.ASSETS.fetch(req);
     return json({ error: "not found" }, 404);

@@ -15,6 +15,11 @@ const EXPLORER = `https://robinhoodchain.blockscout.com/address/${FACTORY}`;
 const SOURCIFY = `https://repo.sourcify.dev/4663/${FACTORY}`;
 const GITHUB = "https://github.com/Auriq-Agents/auriq";
 const factoryLink = `<a class="mono" href="${EXPLORER}" target="_blank" rel="noopener">${FACTORY_SHORT}</a>`;
+const BURNER = "0xfd9501b2cddad68b7a81bf5b5347be3e943544e6";
+const DEV_WALLET = "0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60";
+const BLOCKSCOUT = "https://robinhoodchain.blockscout.com";
+const burnerLink = `<a class="mono" href="${BLOCKSCOUT}/address/${BURNER}" target="_blank" rel="noopener">0xfd95…44e6</a>`;
+const devLink = `<a class="mono" href="${BLOCKSCOUT}/address/${DEV_WALLET}" target="_blank" rel="noopener">0x424c…bE60</a>`;
 
 const fontsCss = existsSync(path.join(HERE, "fonts.css")) ? readFileSync(path.join(HERE, "fonts.css"), "utf8") : "";
 const CSS = fontsCss + readFileSync(path.join(HERE, "site.css"), "utf8");
@@ -48,6 +53,7 @@ const NAV = [
   ["/policy/", "Policy"],
   ["/developers/", "Developers"],
   ["/security/", "Security"],
+  ["/token/", "Token"],
   ["/docs/", "Docs"],
 ];
 
@@ -155,7 +161,7 @@ ${body}
     </div>
     <div class="col"><h4>Product</h4><a href="/range/">Range</a><a href="/vault/">Vault builder</a><a href="/policy/">Policy</a></div>
     <div class="col"><h4>Build</h4><a href="/developers/">Developers</a><a href="/docs/">Docs</a><a href="${GITHUB}" target="_blank" rel="noopener">GitHub</a></div>
-    <div class="col"><h4>Trust</h4><a href="${SOURCIFY}" target="_blank" rel="noopener">Sourcify</a><a href="/security/">Security</a><a href="/security/#limits">Limits</a><a href="/security/#disclosure">Disclosure</a></div>
+    <div class="col"><h4>Trust</h4><a href="${SOURCIFY}" target="_blank" rel="noopener">Sourcify</a><a href="/security/">Security</a><a href="/token/">Token & burns</a><a href="/security/#limits">Limits</a><a href="/security/#disclosure">Disclosure</a></div>
   </div>
   <div class="base"><span>© ${YEAR} Auriq · Robinhood Chain 4663</span><span class="ca-foot" data-ca="${CA}" hidden>$${TICKER} · ${CA}</span></div>
 </div></footer>
@@ -497,8 +503,46 @@ GET  /v1/attempts?limit=50
 GET  /v1/attempts/{id}
 POST /v1/attempts        { "prompt": "…", "library": "morse" }
 GET  /v1/policy/sample
-GET  /v1/factory`)}
+GET  /v1/factory
+GET  /v1/token`)}
   </article>
+</div></section>`,
+});
+
+const tokenPage = page({
+  path: "/token/",
+  title: "Token · Auriq",
+  description: "$AURIQ creator fees go to an ownerless contract: 20% buys and burns $AURIQ every hour, 80% goes to the dev wallet. Every burn is listed live.",
+  body: `
+${ph("Token", "Fees split onchain. Burns listed live.", `The Pons creator fee on $${TICKER} trades is paid to ${burnerLink}, a contract with no owner. Once an hour it claims the fees, buys $${TICKER} with 20% and burns it, and sends 80% to the dev wallet.`, `<span class="pill"><i></i>Sourcify verified · no owner · not audited</span>`)}
+<section class="body"><div class="wrap">
+  <div class="range" id="token" data-token-root>
+    <div class="range-head">
+      <p id="token-note">Read from the contract and its events on Robinhood Chain. Refreshes every 30 seconds.</p>
+      <span class="pill preview" id="token-status"><i></i>Loading</span>
+    </div>
+    <div class="stats four">
+      <div><p class="n acc" id="t-burned">—</p><p class="l">$${TICKER} burned</p></div>
+      <div><p class="n" id="t-eth">—</p><p class="l">ETH spent on burns</p></div>
+      <div><p class="n" id="t-runs">—</p><p class="l">Runs</p></div>
+      <div><p class="n" id="t-next">—</p><p class="l">Next run</p></div>
+    </div>
+    <div class="split" aria-label="Fee split">
+      <div class="split-bar"><span class="b" style="width:20%">20% buy &amp; burn</span><span class="d" style="width:80%">80% dev wallet</span></div>
+    </div>
+    <div class="agents">
+      <div class="agent"><div class="agent-h"><span class="sw acc"></span><b>Fee burner</b><span class="mono">AuriqFeeBurner</span></div><dl class="kv" id="burner-kv"></dl></div>
+      <div class="agent"><div class="agent-h"><span class="sw dim"></span><b>$${TICKER}</b><span class="mono">Pons · Robinhood Chain</span></div><dl class="kv" id="token-kv"></dl></div>
+    </div>
+    <div class="tape"><table><thead><tr><th>Time</th><th>Run</th><th>Fees claimed</th><th>ETH burned</th><th>$${TICKER} burned</th><th>Route</th><th>Tx</th></tr></thead><tbody id="burns"><tr><td class="empty" colspan="7">Loading burns…</td></tr></tbody></table></div>
+  </div>
+  <ol class="seclist" style="margin-top:56px">
+    <li><div><p class="n">01</p><h2>Where fees go</h2></div><div><p>$${TICKER} is launched on Pons with its creator fee recipient set to the burner contract. Fees collect in the Pons fee escrow under that address; no wallet receives them directly.</p></div></li>
+    <li><div><p class="n">02</p><h2>run(), once an hour</h2></div><div><p>Anyone can call <code>run()</code>, at most once per hour. It claims the escrow, sends 80% to the dev wallet ${devLink}, and spends the 20% share on $${TICKER}. Our worker calls it on a schedule; if it stops, anyone else can.</p></div></li>
+    <li><div><p class="n">03</p><h2>A real burn</h2></div><div><p>Bought tokens are destroyed with <code>burn()</code>, so <code>totalSupply</code> goes down. Before graduation the buy goes through the Pons curve, after it through the Uniswap v4 pool. If a buy cannot fill, the ETH stays reserved for the next run.</p></div></li>
+    <li><div><p class="n">04</p><h2>Nothing to change</h2></div><div><p>No owner, no pause, no withdraw. The 20/80 split, the dev wallet and the hourly interval are fixed in the bytecode. Source on <a href="${GITHUB}/blob/main/contracts/AuriqFeeBurner.sol" target="_blank" rel="noopener">GitHub</a>, exact match on <a href="https://repo.sourcify.dev/4663/${BURNER}" target="_blank" rel="noopener">Sourcify</a>.</p></div></li>
+    <li><div><p class="n">05</p><h2>What it is not</h2></div><div><p>Burns depend on trading volume; with no trades there are no fees and nothing to burn. This is not a promise about price. The contract is not audited.</p></div></li>
+  </ol>
 </div></section>`,
 });
 
@@ -509,7 +553,7 @@ const notFound = page({
   body: `${ph("404", "No such page.", `Try the <a href="/">home page</a> or the <a href="/range/">Range</a>.`)}<div style="height:120px"></div>`,
 });
 
-for (const d of ["assets", "range", "vault", "policy", "developers", "security", "docs"]) mkdirSync(path.join(OUT, d), { recursive: true });
+for (const d of ["assets", "range", "vault", "policy", "developers", "security", "token", "docs"]) mkdirSync(path.join(OUT, d), { recursive: true });
 
 writeFileSync(path.join(OUT, "assets", "site.css"), CSS);
 writeFileSync(path.join(OUT, "assets", "app.js"), JS);
@@ -521,11 +565,11 @@ if (existsSync(concept)) {
   copyFileSync(concept, path.join(OUT, "assets", "og.png"));
 }
 
-const pages = { "index.html": home, "range/index.html": rangePage, "vault/index.html": vaultPage, "policy/index.html": policyPage, "developers/index.html": devPage, "security/index.html": securityPage, "docs/index.html": docsPage, "404.html": notFound };
+const pages = { "index.html": home, "range/index.html": rangePage, "vault/index.html": vaultPage, "policy/index.html": policyPage, "developers/index.html": devPage, "security/index.html": securityPage, "token/index.html": tokenPage, "docs/index.html": docsPage, "404.html": notFound };
 for (const [f, html] of Object.entries(pages)) writeFileSync(path.join(OUT, f), html);
 writeFileSync(path.join(OUT, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`);
 writeFileSync(
   path.join(OUT, "sitemap.xml"),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/range/", "/vault/", "/policy/", "/developers/", "/security/", "/docs/"].map((u) => `<url><loc>${ORIGIN}${u}</loc></url>`).join("")}</urlset>\n`
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/range/", "/vault/", "/policy/", "/developers/", "/security/", "/token/", "/docs/"].map((u) => `<url><loc>${ORIGIN}${u}</loc></url>`).join("")}</urlset>\n`
 );
 console.log("wrote", OUT);

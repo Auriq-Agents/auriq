@@ -16,6 +16,9 @@ run_worker_first = ["/v1/*"]
 binding = "AURIQ_RANGE"
 id = "fb6fd35caa894909b3de9477c7f529e5"
 
+[triggers]
+crons = ["*/10 * * * *"]
+
 [vars]
 SITE_URL = "https://useauriq.com"
 

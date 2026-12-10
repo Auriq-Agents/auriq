@@ -5,7 +5,8 @@
   "scripts": {
     "compile": "node compile.mjs",
     "node": "hardhat node --config hardhat.config.cjs",
-    "test": "node test/vault.test.mjs"
+    "test": "node test/vault.test.mjs",
+    "simulate:burner": "node simulate-burner.mjs"
   },
   "devDependencies": {
     "hardhat": "2.22.17",

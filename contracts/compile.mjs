@@ -2,6 +2,7 @@
 // solc 0.8.24, optimizer 200 runs, viaIR, evm cancun. Writes build/<Name>.json and <Name>.standard-input.json.
 //   node compile.mjs                      AuriqVault + AuriqVaultFactory
 //   node compile.mjs test/Mocks.sol MockToken
+//   node compile.mjs AuriqFeeBurner.sol AuriqFeeBurner
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
