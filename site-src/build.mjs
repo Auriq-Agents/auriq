@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, "..", "site");
 const ORIGIN = "https://useauriq.com";
-const CA = /^0x[0-9a-fA-F]{40}$/.test(process.env.AURIQ_CA || "") ? process.env.AURIQ_CA : "{CA}";
+const CA = /^0x[0-9a-fA-F]{40}$/.test(process.env.AURIQ_CA || "") ? process.env.AURIQ_CA : "0x5ffb9c68524419de0b75b58c23bb16ca8af6946a";
 const TICKER = "RIQ";
 const YEAR = "2026";
 const FACTORY = "0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a";

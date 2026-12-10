@@ -6,6 +6,10 @@ An agent that holds a bare private key signs whatever the model outputs, includi
 
 Site: [useauriq.com](https://useauriq.com)
 
+## Token
+
+$RIQ on Robinhood Chain: [`0x5ffb9c68524419de0b75b58c23bb16ca8af6946a`](https://robinhoodchain.blockscout.com/token/0x5ffb9c68524419de0b75b58c23bb16ca8af6946a) · launched on Pons v3, creator fees go to `AuriqFeeBurner`.
+
 ## Deployed
 
 | Contract | Chain | Address |

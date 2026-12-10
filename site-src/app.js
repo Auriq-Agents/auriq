@@ -1,5 +1,5 @@
 (() => {
-  window.AURIQ = { ticker: "RIQ", ca: "{CA}", chainId: 4663, origin: "https://useauriq.com" };
+  window.AURIQ = { ticker: "RIQ", ca: "0x5ffb9c68524419de0b75b58c23bb16ca8af6946a", chainId: 4663, origin: "https://useauriq.com" };
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) =>
