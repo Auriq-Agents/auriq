@@ -72,6 +72,9 @@ code { font-size: .88em; padding: .12em .4em; border-radius: 6px; background: rg
 .nav a:hover { color: var(--text); background: rgba(255,255,255,.04); }
 .nav a[aria-current="page"] { color: var(--text); }
 .top-r { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.xlink { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px; border: 1px solid var(--line2); border-radius: 8px; color: var(--text); }
+.xlink:hover { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.22); }
+.top-r .btn { white-space: nowrap; }
 .ca { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 12px; border: 1px solid var(--line2); border-radius: 999px; font: 500 12px var(--mono); color: var(--mute); }
 .ca b { color: var(--text); font-weight: 500; }
 .ca button { all: unset; cursor: pointer; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.07); color: var(--text); }

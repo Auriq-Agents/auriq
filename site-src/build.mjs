@@ -15,6 +15,7 @@ const EXPLORER = `https://robinhoodchain.blockscout.com/address/${FACTORY}`;
 const SOURCIFY = `https://repo.sourcify.dev/4663/${FACTORY}`;
 const GITHUB = "https://github.com/Auriq-Agents/auriq";
 const X_URL = "https://x.com/useauriq";
+const X_ICON = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>`;
 const factoryLink = `<a class="mono" href="${EXPLORER}" target="_blank" rel="noopener">${FACTORY_SHORT}</a>`;
 const BURNER = "0x141600b57aed02aa5166d69e2f21171fc175d5ef";
 const DEV_WALLET = "0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60";
@@ -146,8 +147,8 @@ const page = ({ path: p, title, description, body }) => {
   <a class="brand" href="/" aria-label="Auriq home">${MARK}<span>AURIQ</span></a>
   <nav class="nav" aria-label="Primary">${nav}</nav>
   <div class="top-r">
-    <span class="ca" data-ca="${CA}" hidden>$${TICKER} <b>${CA}</b> <button type="button" data-copy="${CA}" aria-label="Copy contract address">Copy</button></span>
-    <a class="btn sm ghost" href="${X_URL}" target="_blank" rel="noopener" aria-label="Auriq on X">X</a>
+    <span class="ca" data-ca="${CA}" hidden title="${CA}">$${TICKER} <b>${/^0x[0-9a-fA-F]{40}$/.test(CA) ? `${CA.slice(0, 6)}…${CA.slice(-4)}` : CA}</b> <button type="button" data-copy="${CA}" aria-label="Copy contract address">Copy</button></span>
+    <a class="xlink" href="${X_URL}" target="_blank" rel="noopener" aria-label="Auriq on X" title="@useauriq on X">${X_ICON}</a>
     <a class="btn sm" href="/range/">Open the Range</a>
     <details class="mnav"><summary>Menu</summary><nav aria-label="Mobile">${nav}</nav></details>
   </div>
