@@ -39,6 +39,9 @@
     "address": "0x5ffb9c68524419de0b75b58c23bb16ca8af6946a",
     "launchpad": "Pons v3",
     "pair": "ETH",
-    "creatorFeeRecipient": "0x141600b57aed02aa5166d69e2f21171fc175d5ef"
+    "creatorFeeRecipient": "0x141600b57aed02aa5166d69e2f21171fc175d5ef",
+    "bindTx": "0xa9cfb339dcfa16c3b586b421a730b93b818b9118800b75dc17ff8151bc7c5067",
+    "devBurnTx": "0x81feb00583c0a1822c8fcdc6775fab317369544c64f367f650913ba39ec023d2",
+    "devBurned": "16305281.360926960681512976"
   }
 }

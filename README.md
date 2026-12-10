@@ -4,11 +4,14 @@ Policy vaults for AI agents on Robinhood Chain.
 
 An agent that holds a bare private key signs whatever the model outputs, including a transfer written by a prompt injection. Auriq gives the agent a vault instead. The agent's session key can call one function, `execute`, and the vault checks every call against the owner's policy onchain. Out-of-policy calls emit `Blocked` with a reason and move nothing.
 
-Site: [useauriq.com](https://useauriq.com)
+Site: [useauriq.com](https://useauriq.com) · X: [@useauriq](https://x.com/useauriq)
 
 ## Token
 
 $RIQ on Robinhood Chain: [`0x5ffb9c68524419de0b75b58c23bb16ca8af6946a`](https://robinhoodchain.blockscout.com/token/0x5ffb9c68524419de0b75b58c23bb16ca8af6946a) · launched on Pons v3, creator fees go to `AuriqFeeBurner`.
+
+- Burner bound to $RIQ: [`0xa9cfb339…`](https://robinhoodchain.blockscout.com/tx/0xa9cfb339dcfa16c3b586b421a730b93b818b9118800b75dc17ff8151bc7c5067)
+- Dev bag burned with `burn()`: 16,305,281 $RIQ, totalSupply 1,000,000,000 → 983,694,719: [`0x81feb005…`](https://robinhoodchain.blockscout.com/tx/0x81feb00583c0a1822c8fcdc6775fab317369544c64f367f650913ba39ec023d2)
 
 ## Deployed
 

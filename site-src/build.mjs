@@ -14,6 +14,7 @@ const FACTORY_SHORT = "0x8a65…ef9a";
 const EXPLORER = `https://robinhoodchain.blockscout.com/address/${FACTORY}`;
 const SOURCIFY = `https://repo.sourcify.dev/4663/${FACTORY}`;
 const GITHUB = "https://github.com/Auriq-Agents/auriq";
+const X_URL = "https://x.com/useauriq";
 const factoryLink = `<a class="mono" href="${EXPLORER}" target="_blank" rel="noopener">${FACTORY_SHORT}</a>`;
 const BURNER = "0x141600b57aed02aa5166d69e2f21171fc175d5ef";
 const DEV_WALLET = "0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60";
@@ -146,6 +147,7 @@ const page = ({ path: p, title, description, body }) => {
   <nav class="nav" aria-label="Primary">${nav}</nav>
   <div class="top-r">
     <span class="ca" data-ca="${CA}" hidden>$${TICKER} <b>${CA}</b> <button type="button" data-copy="${CA}" aria-label="Copy contract address">Copy</button></span>
+    <a class="btn sm ghost" href="${X_URL}" target="_blank" rel="noopener" aria-label="Auriq on X">X</a>
     <a class="btn sm" href="/range/">Open the Range</a>
     <details class="mnav"><summary>Menu</summary><nav aria-label="Mobile">${nav}</nav></details>
   </div>
@@ -160,7 +162,7 @@ ${body}
       <p>Independent software. Not affiliated with Robinhood Markets, Inc. Agents can still be wrong; the vault only bounds what they can sign.</p>
     </div>
     <div class="col"><h4>Product</h4><a href="/range/">Range</a><a href="/vault/">Vault builder</a><a href="/policy/">Policy</a></div>
-    <div class="col"><h4>Build</h4><a href="/developers/">Developers</a><a href="/docs/">Docs</a><a href="${GITHUB}" target="_blank" rel="noopener">GitHub</a></div>
+    <div class="col"><h4>Build</h4><a href="/developers/">Developers</a><a href="/docs/">Docs</a><a href="${GITHUB}" target="_blank" rel="noopener">GitHub</a><a href="${X_URL}" target="_blank" rel="noopener">X @useauriq</a></div>
     <div class="col"><h4>Trust</h4><a href="${SOURCIFY}" target="_blank" rel="noopener">Sourcify</a><a href="/security/">Security</a><a href="/token/">Token & burns</a><a href="/security/#limits">Limits</a><a href="/security/#disclosure">Disclosure</a></div>
   </div>
   <div class="base"><span>© ${YEAR} Auriq · Robinhood Chain 4663</span><span class="ca-foot" data-ca="${CA}" hidden>$${TICKER} · ${CA}</span></div>
