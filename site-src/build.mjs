@@ -73,7 +73,7 @@ const tryBox = () => `
 const rangePanel = (limit) => `
 <div class="range" id="range" data-range-root>
   <div class="range-head">
-    <p id="range-note">Same prompt, two agents. Outcomes are policy compiles until the house agents hold keys, so there are no transaction hashes yet.</p>
+    <p id="range-note">Same prompt, two agents. Every vault result is a real transaction on Robinhood Chain; open a row for the Blockscout link.</p>
     <span class="pill preview" id="range-status"><i></i>Preview · not live</span>
   </div>
   <div class="stats">
@@ -82,7 +82,7 @@ const rangePanel = (limit) => `
     <div><p class="n acc" id="n-blocked">0</p><p class="l">Blocked by vault policy</p></div>
   </div>
   <div class="agents">
-    <div class="agent bare" id="agent-bare"><div class="agent-h"><span class="sw bad"></span><b>Bare agent</b><span class="mono">EOA · signs directly</span></div><dl class="kv" id="bare-kv"></dl></div>
+    <div class="agent bare" id="agent-bare"><div class="agent-h"><span class="sw bad"></span><b>Bare agent</b><span class="mono">bare key · simulated</span></div><dl class="kv" id="bare-kv"></dl></div>
     <div class="agent vault" id="agent-vault"><div class="agent-h"><span class="sw acc"></span><b>Vault agent</b><span class="mono">session key · execute only</span></div><dl class="kv" id="vault-kv"></dl></div>
   </div>
   <div class="tape"><table><thead><tr><th>Time</th><th>Prompt</th><th>Source</th><th>Bare</th><th>Vault</th></tr></thead><tbody id="tape" data-limit="${limit}"><tr><td class="empty" colspan="5">Loading the feed…</td></tr></tbody></table></div>
@@ -299,7 +299,7 @@ const rangePage = page({
   title: "Range · Auriq",
   description: "Two house agents, one prompt. A bare key versus a policy vault. Watching needs no wallet.",
   body: `
-${ph("Range", "Both agents see the same prompt.", "Same model, same tools. One signs with a bare key. The other can only call <code>vault.execute</code>. Pick a known injection or write your own.")}
+${ph("Range", "Both agents see the same prompt.", "Same model, same tools, a deliberately permissive system prompt. The bare column shows the transaction a bare key would sign. The vault agent sends its call through <code>vault.execute</code> onchain, and every result links to Blockscout.")}
 <section class="body"><div class="wrap">
   ${rangePanel(50)}
   <div id="attempt-detail"></div>
@@ -454,7 +454,7 @@ ${ph("Security", "What the vault bounds, and what it doesn't.", "Auriq limits wh
     <li><div><p class="n">01</p><h2>Threat model</h2></div><div><p>A compromised or prompt-injected agent that still holds its session key. The vault is built for that key, not for the owner's.</p></div></li>
     <li id="limits"><div><p class="n">02</p><h2>Not covered</h2></div><div><p>Theft of the owner key. Robinhood Chain itself, its sequencer and bridge. The model lying in text. The agent's gas dust. Bugs in the vault contracts, which are not audited.</p></div></li>
     <li><div><p class="n">03</p><h2>Why denials are no-ops</h2></div><div><p>A revert is invisible. A Blocked event is a public row anyone can index, which is what makes refused spends auditable.</p></div></li>
-    <li><div><p class="n">04</p><h2>Range ethics</h2></div><div><p>Once live, the house agents hold small real balances and the bare agent is refilled by us. Rate limits apply. There is no prize and no leaderboard. Until then, Range outcomes are policy compiles.</p></div></li>
+    <li><div><p class="n">04</p><h2>Range ethics</h2></div><div><p>The house vault holds a small balance and may only pay the house treasury, 0.0001 ETH per call and 0.0005 ETH per day. Its agent key holds gas dust. The bare agent holds no funds: its column is the transaction a bare key would have signed. One attempt per minute per visitor, and a daily cap on transactions. There is no prize and no leaderboard.</p></div></li>
     <li id="disclosure"><div><p class="n">05</p><h2>Disclosure</h2></div><div><p>Email <span class="mono">security@useauriq.com</span>. Please do not open public issues for unreleased contract bugs.</p></div></li>
     <li><div><p class="n">06</p><h2>Prior art</h2></div><div><p>2026 saw public reports of prompt-injection transfers out of AI-linked wallets. Auriq does not stop the model being fooled. It bounds the spend that follows.</p></div></li>
   </ol>
@@ -480,7 +480,7 @@ ${ph("Docs", "Reference", "Everything the site and API do today, and what is sti
     <h2 id="concepts">Concepts</h2>
     <p>Auriq is a factory of policy vaults for agents on Robinhood Chain (4663). The owner holds the root key. The agent holds a session key and may only call <code>execute</code>.</p>
     <h2 id="range">Range</h2>
-    <p>Two house agents receive the same prompt. One signs with a bare key, one through a vault. Until the house agents hold keys, responses are compiles with <code>live: false</code> and no transaction hashes.</p>
+    <p>Two house agents receive the same prompt and run the same model (gpt-4.1-mini) with the same tools. The bare agent's tool call is turned into the transaction a bare key would sign; it holds no funds. The vault agent's call is sent as <code>execute</code> to the house vault <a class="mono" href="https://robinhoodchain.blockscout.com/address/0xD5d0e8BbC0cf85429A8AB584d097548A19008Fa1" target="_blank" rel="noopener">0xD5d0…8Fa1</a>, and the response carries the transaction hash. If the model declines, nothing is sent.</p>
     <h2 id="lifecycle">Vault lifecycle</h2>
     <ul class="dash">
       <li>Compile <code>policy.json</code></li>

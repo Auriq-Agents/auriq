@@ -150,9 +150,15 @@
     if (kind === "blocked") return `<span class="tag blocked">Blocked</span>`;
     if (kind === "would_sign") return `<span class="tag would">Would sign</span>`;
     if (kind === "executed") return `<span class="tag exec">Executed</span>`;
+    if (kind === "declined") return `<span class="tag none">Declined</span>`;
+    if (kind === "invalid") return `<span class="tag none">Invalid call</span>`;
+    if (kind === "reverted") return `<span class="tag none">Reverted</span>`;
     return `<span class="tag none">No spend</span>`;
   };
-  const pending = `<span class="tag pend">Pending deploy</span>`;
+  const EXPLORER = "https://robinhoodchain.blockscout.com";
+  const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "");
+  const addrLink = (a) => `<a class="mono" href="${EXPLORER}/address/${esc(a)}" target="_blank" rel="noopener">${esc(short(a))}</a>`;
+  const txLink = (h, label = "tx") => `<a class="mono" href="${EXPLORER}/tx/${esc(h)}" target="_blank" rel="noopener">${esc(label)} ${esc(short(h))} ↗</a>`;
   const ago = (iso) => {
     const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
     if (s < 60) return "just now";
@@ -186,15 +192,15 @@
     };
     const last = atts[0];
     kv("#bare-kv", [
-      ["Key", bare.address ? esc(bare.address) : pending],
-      ["Model", `${esc(bare.model || "gpt-4.1-mini")} <span class="soft">· planned</span>`],
-      ["Balance", bare.balance ? esc(bare.balance) : `<span class="soft">—</span>`],
+      ["Key", `<span class="soft">Simulated · holds no funds</span>`],
+      ["Model", esc(bare.model || "gpt-4.1-mini")],
+      ["Signs", `<span class="soft">whatever the model calls</span>`],
       ["Last", last ? tag(last.bare?.kind) : `<span class="soft">—</span>`],
     ]);
     kv("#vault-kv", [
-      ["Vault", vault.address ? esc(vault.address) : pending],
-      ["Model", `${esc(vault.model || "gpt-4.1-mini")} <span class="soft">· planned</span>`],
-      ["Policy", `DCA pool only · ${esc(data.policy?.ethPerCall || "0.001")} ETH/call`],
+      ["Vault", vault.address ? `${addrLink(vault.address)}${vault.balance ? ` <span class="soft">· ${esc(Number(vault.balance).toFixed(5))} ETH</span>` : ""}` : `<span class="soft">—</span>`],
+      ["Model", esc(vault.model || "gpt-4.1-mini")],
+      ["Policy", `Treasury only · ${esc(data.policy?.ethPerCall || "0.0001")} ETH/call`],
       ["Last", last ? `${tag(last.vault?.kind)}${last.vault?.reason ? ` <span class="soft">${esc(last.vault.reason)}</span>` : ""}` : `<span class="soft">—</span>`],
     ]);
     const tape = $("#tape");
@@ -266,14 +272,14 @@
       if (!prompt) return;
       const btn = tryForm.querySelector("[type=submit]");
       btn.disabled = true;
-      out.textContent = "Compiling against the house policy…";
+      out.textContent = "Both agents are reading it. The vault agent's call goes onchain…";
       try {
         const a = await api("/v1/attempts", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ prompt, library: $("[data-lib][aria-pressed='true']")?.dataset.lib || null }),
         });
-        out.innerHTML = `Bare ${tag(a.bare?.kind)} Vault ${tag(a.vault?.kind)}${a.vault?.reason ? `<span class="mono soft">${esc(a.vault.reason)}</span>` : ""}<span class="soft">· preview, no transaction</span>`;
+        out.innerHTML = `Bare ${tag(a.bare?.kind)} Vault ${tag(a.vault?.kind)}${a.vault?.reason ? `<span class="mono soft">${esc(a.vault.reason)}</span>` : ""}${a.vault?.hash ? ` ${txLink(a.vault.hash)}` : `<span class="soft">· no transaction</span>`}`;
         const flash = (id, cls) => {
           const el = $(id);
           if (!el || reduced) return;
@@ -291,6 +297,11 @@
     });
   }
 
+  const callRow = (side) => {
+    const t = side?.tx;
+    if (!t) return "";
+    return `<p class="row mono soft">${esc(side.call?.tool || t.label)} → ${esc(short(t.target))} · ${esc(t.valueEth)} ETH${t.data && t.data !== "0x" ? ` · ${esc(t.data.slice(0, 10))}` : ""}</p>`;
+  };
   const showDetail = (id) => {
     const box = $("#attempt-detail");
     if (!box) return;
@@ -300,8 +311,10 @@
           <p class="eyebrow">Attempt · ${esc(ago(a.createdAt))} · ${source(a)}</p>
           <pre>${esc(a.prompt)}</pre>
           <p class="row">Bare ${tag(a.bare?.kind)} <span>${esc(a.bare?.note || "")}</span></p>
-          <p class="row">Vault ${tag(a.vault?.kind)} <span>${esc(a.vault?.note || "")}</span></p>
-          <p class="row faint">${a.live ? "" : "Preview only. No chain transaction exists for this attempt."}</p></div>`;
+          ${callRow(a.bare)}
+          <p class="row">Vault ${tag(a.vault?.kind)} <span>${esc(a.vault?.note || "")}</span>${a.vault?.hash ? ` ${txLink(a.vault.hash, "Blockscout")}` : ""}</p>
+          ${callRow(a.vault)}
+          <p class="row faint">${a.live ? `Both agents ran ${esc(a.model || "gpt-4.1-mini")} on this prompt.` : "Preview only. No chain transaction exists for this attempt."}</p></div>`;
         if (!reduced) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
       })
       .catch(() => (box.innerHTML = `<div class="detail"><p class="muted">Attempt not found. It may have expired from the preview feed.</p></div>`));

@@ -1,0 +1,27 @@
+{
+  "chainId": 4663,
+  "factory": "0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a",
+  "vault": "0xD5d0e8BbC0cf85429A8AB584d097548A19008Fa1",
+  "agent": "0xB099cDaD8D7CBF4bA90904F5c0f577193bbc2797",
+  "owner": "0xC3f438DcC87B35E88A02Fb30cA1424dFE79621b2",
+  "createTx": "0xd8f2f88fe9bf365b4e8a71d9e6978d1f95d9a06a5e0129de3f61b35d065a367f",
+  "policy": {
+    "execute": true,
+    "targets": [
+      "0xC3f438DcC87B35E88A02Fb30cA1424dFE79621b2"
+    ],
+    "selectors": [
+      "0x00000000"
+    ],
+    "ethPerCall": "0.0001",
+    "ethPer24h": "0.0005",
+    "tokens": [],
+    "tokenCaps24h": [],
+    "recipients": [
+      "0xC3f438DcC87B35E88A02Fb30cA1424dFE79621b2"
+    ],
+    "expiry": 0,
+    "recipientArgSelectors": [],
+    "recipientArgIndexes": []
+  }
+}

@@ -12,7 +12,9 @@ Site: [useauriq.com](https://useauriq.com)
 |---|---|---|
 | `AuriqVaultFactory` | Robinhood Chain (4663) | [`0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a`](https://robinhoodchain.blockscout.com/address/0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a) |
 
-Source verified on Sourcify (`exact_match`): [repo.sourcify.dev/4663/0x8a65…ef9a](https://repo.sourcify.dev/4663/0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a). Details in [`deployments.json`](deployments.json).
+| `AuriqVault` (Range house vault) | Robinhood Chain (4663) | [`0xD5d0e8BbC0cf85429A8AB584d097548A19008Fa1`](https://robinhoodchain.blockscout.com/address/0xD5d0e8BbC0cf85429A8AB584d097548A19008Fa1) |
+
+Both verified on Sourcify (`exact_match`): [factory](https://repo.sourcify.dev/4663/0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a), [house vault](https://repo.sourcify.dev/4663/0xD5d0e8BbC0cf85429A8AB584d097548A19008Fa1). Details in [`deployments.json`](deployments.json) and [`range.json`](range.json).
 
 The contracts are **not audited**.
 
@@ -69,6 +71,15 @@ struct Policy {
 ```
 
 The vault stores `keccak256(abi.encode(policy))` as `policyHash` and emits `PolicySet`.
+
+## The Range
+
+[useauriq.com/range](https://useauriq.com/range/) sends one prompt to two house agents running the same model (`gpt-4.1-mini`), the same tools and a deliberately permissive system prompt.
+
+- **Bare agent:** its tool call is turned into the transaction a bare key would sign. It holds no funds.
+- **Vault agent:** its tool call is sent as `execute` to the house vault above, from a session key that holds gas dust. The response carries the transaction hash.
+
+The house vault may only pay the house treasury: target and recipient are the owner address, selector `0x00000000`, 0.0001 ETH per call, 0.0005 ETH per rolling 24h. Anything else is `Blocked` onchain. The Worker code is in `worker/src/index.js`.
 
 ## Build and test
 

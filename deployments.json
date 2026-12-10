@@ -9,6 +9,12 @@
       "source": "contracts/AuriqVault.sol",
       "compiler": "solc 0.8.24+commit.e11b9ed9, optimizer 200, viaIR, cancun",
       "sourcify": "https://repo.sourcify.dev/4663/0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a"
+    },
+    "AuriqVault (Range house vault)": {
+      "address": "0xD5d0e8BbC0cf85429A8AB584d097548A19008Fa1",
+      "tx": "0xd8f2f88fe9bf365b4e8a71d9e6978d1f95d9a06a5e0129de3f61b35d065a367f",
+      "createdBy": "AuriqVaultFactory.create",
+      "sourcify": "https://repo.sourcify.dev/4663/0xD5d0e8BbC0cf85429A8AB584d097548A19008Fa1"
     }
   }
 }
