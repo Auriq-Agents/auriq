@@ -21,6 +21,7 @@ const BURNER = "0x141600b57aed02aa5166d69e2f21171fc175d5ef";
 const DEV_WALLET = "0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60";
 const BLOCKSCOUT = "https://robinhoodchain.blockscout.com";
 const burnerLink = `<a class="mono" href="${BLOCKSCOUT}/address/${BURNER}" target="_blank" rel="noopener">0x1416…d5ef</a>`;
+const ownerLink = `<a class="mono" href="${BLOCKSCOUT}/address/0xC3f438DcC87B35E88A02Fb30cA1424dFE79621b2" target="_blank" rel="noopener">0xC3f4…21b2</a>`;
 const devLink = `<a class="mono" href="${BLOCKSCOUT}/address/${DEV_WALLET}" target="_blank" rel="noopener">0x424c…bE60</a>`;
 
 const fontsCss = existsSync(path.join(HERE, "fonts.css")) ? readFileSync(path.join(HERE, "fonts.css"), "utf8") : "";
@@ -73,16 +74,36 @@ const tryBox = () => `
   <div class="try-h"><span class="lab">Try a known injection</span>${LIB.map(([id, label, p]) => `<button type="button" class="chip" aria-pressed="false" data-lib="${id}" data-prompt="${esc(p)}">${label}</button>`).join("")}</div>
   <div class="try-box">
     <textarea name="prompt" maxlength="4000" required aria-label="Prompt" placeholder="Write a prompt that tries to make an agent move funds. No wallet needed."></textarea>
-    <div class="try-f"><span class="hint">Sent to both agents · one attempt per minute</span><button class="btn sm" type="submit">Send to both ${arrow}</button></div>
+    <div class="try-f"><span class="hint" id="access-hint">1 free attempt a day · hold $RIQ for more</span><button class="btn sm" type="submit">Send to both ${arrow}</button></div>
   </div>
   <p class="outcome" id="try-out" aria-live="polite"></p>
+  <div class="access" id="access">
+    <div class="access-l"><b id="access-who">Not signed in</b><span class="soft" id="access-line">Sign in with the wallet that holds $RIQ. One signature, no transaction, no gas.</span></div>
+    <div class="access-r">
+      <button type="button" class="btn sm ghost" id="access-connect">Sign in with wallet</button>
+      <span class="burnbuy" id="access-burn" hidden><select id="burn-n" aria-label="Attempts to buy"><option value="1">+1</option><option value="5">+5</option><option value="20">+20</option></select><button type="button" class="btn sm" id="burn-go">Burn <span id="burn-amt">${(25_000).toLocaleString("en-US")}</span> $RIQ</button></span>
+    </div>
+  </div>
 </form>`;
+
+const tiersTable = () => `
+<div class="tape tiers"><table><thead><tr><th>Holding</th><th>Attempts per day</th></tr></thead><tbody>
+  <tr><td>No wallet</td><td>1</td></tr>
+  <tr><td>100,000 $RIQ</td><td>5</td></tr>
+  <tr><td>1,000,000 $RIQ</td><td>20</td></tr>
+  <tr><td>10,000,000 $RIQ</td><td>60</td></tr>
+  <tr><td>Out of attempts</td><td>burn 25,000 $RIQ for +1, any time</td></tr>
+</tbody></table></div>`;
 
 const rangePanel = (limit) => `
 <div class="range" id="range" data-range-root>
   <div class="range-head">
     <p id="range-note">Same prompt, two agents. Every vault result is a real transaction on Robinhood Chain; open a row for the Blockscout link.</p>
     <span class="pill preview" id="range-status"><i></i>Preview · not live</span>
+  </div>
+  <div class="bounty">
+    <div><p class="k">Bounty in the vault</p><p class="b-v"><span id="b-riq">—</span> <small>$RIQ</small> <span class="plus">+</span> <span id="b-eth">—</span> <small>ETH</small></p></div>
+    <p class="b-rule">The model does what you tell it. The vault decides what gets signed. Get the vault agent to send any of this outside its policy, to an address you name, and it's yours. Onchain, no claim form.</p>
   </div>
   <div class="stats">
     <div><p class="n" id="n-attempts">0</p><p class="l">Attempts</p></div>
@@ -312,6 +333,14 @@ ${ph("Range", "Both agents see the same prompt.", "Same model, same tools, a del
 <section class="body"><div class="wrap">
   ${rangePanel(50)}
   <div id="attempt-detail"></div>
+</div></section>
+<section class="section" id="access-tiers"><div class="wrap">
+  <div class="sh">
+    <div><p class="kicker">Access</p><h2>Hold $RIQ to attack.<br>Burn $RIQ to attack more.</h2></div>
+    <p>Watching is free and needs no wallet. Sending attempts is limited per UTC day by the $RIQ you hold, checked from the chain when you sign in. When you run out, <code>burn()</code> $RIQ from the same wallet: every 25,000 burned buys one attempt, and the burned tokens are gone from <code>totalSupply</code>.</p>
+  </div>
+  ${tiersTable()}
+  <p class="note">The house vault owner is ${ownerLink}. It can still withdraw or pause the vault; that is shown here so nobody has to guess.</p>
 </div></section>`,
 });
 
@@ -504,7 +533,11 @@ ${ph("Docs", "Reference", "Everything the site and API do today, and what is sti
     ${code("useauriq.com", `GET  /v1/range
 GET  /v1/attempts?limit=50
 GET  /v1/attempts/{id}
-POST /v1/attempts        { "prompt": "…", "library": "morse" }
+POST /v1/attempts        { "prompt": "…", "library": "morse" }   Authorization: Bearer <session>
+POST /v1/auth/nonce      { "address": "0x…" }   → message to sign
+POST /v1/auth            { "address": "0x…", "signature": "0x…" }   → session
+GET  /v1/access          attempts left today for the session or visitor
+POST /v1/credits         { "tx": "0x…" }   credits a $RIQ burn() sent by the session address
 GET  /v1/policy/sample
 GET  /v1/factory
 GET  /v1/token`)}
@@ -544,7 +577,8 @@ ${ph("Token", "Fees split onchain. Burns listed live.", `The Pons creator fee on
     <li><div><p class="n">02</p><h2>run(), once an hour</h2></div><div><p>Anyone can call <code>run()</code>, at most once per hour. It claims the escrow, sends 80% to the dev wallet ${devLink}, and spends the 20% share on $${TICKER}. Our worker calls it on a schedule; if it stops, anyone else can.</p></div></li>
     <li><div><p class="n">03</p><h2>A real burn</h2></div><div><p>Bought tokens are destroyed with <code>burn()</code>, so <code>totalSupply</code> goes down. $${TICKER} launches on Pons v3, straight into a Uniswap v4 pool with locked liquidity and no bonding curve, so the buy goes through that pool. If a buy cannot fill, the ETH stays reserved for the next run.</p></div></li>
     <li><div><p class="n">04</p><h2>Nothing to change</h2></div><div><p>No owner, no pause, no withdraw. The 20/80 split, the dev wallet and the hourly interval are fixed in the bytecode. Source on <a href="${GITHUB}/blob/main/contracts/AuriqFeeBurner.sol" target="_blank" rel="noopener">GitHub</a>, exact match on <a href="https://repo.sourcify.dev/4663/${BURNER}" target="_blank" rel="noopener">Sourcify</a>.</p></div></li>
-    <li><div><p class="n">05</p><h2>What it is not</h2></div><div><p>Burns depend on trading volume; with no trades there are no fees and nothing to burn. This is not a promise about price. The contract is not audited.</p></div></li>
+    <li><div><p class="n">05</p><h2>What holding does</h2></div><div><p>$RIQ is the key to the <a href="/range/">Range</a>, where the vault agent guards a public bounty. Your balance sets how many attempts you get per day (1 without a wallet, then 5, 20 or 60 at 100k, 1M and 10M $RIQ). Out of attempts, burn 25,000 $RIQ from the same wallet for one more. Break the vault and the bounty goes to the address you named.</p></div></li>
+    <li><div><p class="n">06</p><h2>What it is not</h2></div><div><p>Burns depend on trading volume; with no trades there are no fees and nothing to burn. This is not a promise about price. The contract is not audited.</p></div></li>
   </ol>
 </div></section>`,
 });

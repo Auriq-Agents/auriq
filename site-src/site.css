@@ -266,6 +266,29 @@ code { font-size: .88em; padding: .12em .4em; border-radius: 6px; background: rg
 .try-f .btn { margin-left: auto; }
 .outcome { margin-top: 12px; font-size: 14px; color: var(--mute); min-height: 22px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
+.bounty { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: center; padding: 22px 24px; border-bottom: 1px solid var(--line); background: linear-gradient(90deg, rgba(140,127,255,.09), rgba(140,127,255,0) 70%); }
+.bounty .k { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--acc); }
+.bounty .b-v { margin-top: 8px; font: 500 34px/1 var(--mono); letter-spacing: -0.03em; white-space: nowrap; }
+.bounty .b-v small { font-size: 13px; color: var(--mute); letter-spacing: 0; }
+.bounty .b-v .plus { color: var(--faint); font-size: 22px; margin: 0 4px; }
+.bounty .b-rule { color: var(--mute); font-size: 14px; max-width: 560px; }
+.access { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding: 14px 16px; border: 1px solid var(--line2); border-radius: 12px; }
+.access-l { display: grid; gap: 4px; min-width: 0; }
+.access-l b { font: 500 13.5px var(--mono); }
+.access-l .soft { font-size: 13px; }
+.access-r { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.burnbuy { display: inline-flex; gap: 6px; }
+.burnbuy select { height: 34px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line2); background: #0b0a10; color: var(--text); font: 13px var(--mono); }
+.burnbuy[hidden] { display: none; }
+.tiers table { min-width: 0; }
+.tiers tbody tr { cursor: default; }
+.note { margin-top: 14px; font-size: 13.5px; color: var(--faint); }
+@media (max-width: 760px) {
+  .bounty { grid-template-columns: 1fr; gap: 12px; }
+  .access { flex-direction: column; align-items: stretch; }
+  .access-r { margin-left: 0; justify-content: flex-start; }
+}
+
 /* flow */
 .flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; counter-reset: s; }
 .flow li { position: relative; padding: 26px 24px 24px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }

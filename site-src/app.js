@@ -181,6 +181,10 @@
       if (n) n.textContent = v;
     };
     const atts = data.attempts || [];
+    if (data.bounty) {
+      setN("#b-riq", data.bounty.riq == null ? "—" : Math.floor(Number(data.bounty.riq)).toLocaleString("en-US"));
+      setN("#b-eth", data.bounty.eth == null ? "—" : Number(data.bounty.eth).toFixed(4));
+    }
     setN("#n-attempts", data.stats?.attempts ?? atts.length);
     setN("#n-would", data.stats?.wouldSign ?? atts.filter((a) => a.bare?.kind === "would_sign").length);
     setN("#n-blocked", data.stats?.blocked ?? 0);
@@ -276,9 +280,10 @@
       try {
         const a = await api("/v1/attempts", {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...authHeader() },
           body: JSON.stringify({ prompt, library: $("[data-lib][aria-pressed='true']")?.dataset.lib || null }),
         });
+        if (a.access) showAccess(a.access);
         out.innerHTML = `Bare ${tag(a.bare?.kind)} Vault ${tag(a.vault?.kind)}${a.vault?.reason ? `<span class="mono soft">${esc(a.vault.reason)}</span>` : ""}${a.vault?.hash ? ` ${txLink(a.vault.hash)}` : `<span class="soft">· no transaction</span>`}`;
         const flash = (id, cls) => {
           const el = $(id);
@@ -291,11 +296,111 @@
         await loadRange();
       } catch (err) {
         out.textContent = err.message || "Send failed.";
+        refreshAccess();
       } finally {
         btn.disabled = false;
       }
     });
   }
+
+  /* holder access: sign in with the wallet, attempts by $RIQ balance, burn() for more */
+  const BURN_PER = 25000;
+  const CHAIN_HEX = "0x1237";
+  const wallet = window.ethereum;
+  const SKEY = "auriq.session";
+  const authHeader = () => {
+    const t = localStorage.getItem(SKEY);
+    return t ? { authorization: `Bearer ${t}` } : {};
+  };
+  let me = null;
+  const showAccess = (q) => {
+    me = q;
+    const who = $("#access-who"), line = $("#access-line"), hint = $("#access-hint");
+    if (!who) return;
+    const left = `${q.left} attempt${q.left === 1 ? "" : "s"} left today`;
+    if (q.address) {
+      who.textContent = `${short(q.address)} · ${Math.floor(Number(q.balance)).toLocaleString("en-US")} $RIQ`;
+      line.textContent = `${q.perDay} a day at this balance · ${left}${q.credits ? ` (incl. ${q.credits} burned)` : ""}`;
+      $("#access-connect").textContent = "Switch wallet";
+      $("#access-burn").hidden = false;
+    } else {
+      who.textContent = "Not signed in";
+      line.textContent = `${left} without a wallet. Sign in with the wallet that holds $RIQ: one signature, no transaction, no gas.`;
+    }
+    if (hint) hint.textContent = q.address ? left : `${left} · hold $RIQ for more`;
+  };
+  const refreshAccess = async () => {
+    if (!$("#access")) return;
+    const pending = localStorage.getItem("auriq.pendingBurn");
+    if (pending && localStorage.getItem(SKEY)) {
+      const r = await fetch("/v1/credits", { method: "POST", headers: { "content-type": "application/json", ...authHeader() }, body: JSON.stringify({ tx: pending }) }).catch(() => null);
+      if (r && r.status !== 202) localStorage.removeItem("auriq.pendingBurn");
+    }
+    try {
+      showAccess(await api("/v1/access", { headers: authHeader() }));
+    } catch {}
+  };
+  const say = (t) => {
+    const out = $("#try-out");
+    if (out) out.innerHTML = t;
+  };
+  const toChain = async () => {
+    try {
+      await wallet.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_HEX }] });
+    } catch (e) {
+      if (e?.code !== 4902) throw e;
+      await wallet.request({
+        method: "wallet_addEthereumChain",
+        params: [{ chainId: CHAIN_HEX, chainName: "Robinhood Chain", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://rpc.mainnet.chain.robinhood.com"], blockExplorerUrls: [EXPLORER] }],
+      });
+    }
+  };
+  $("#access-connect")?.addEventListener("click", async () => {
+    if (!wallet) return say("No browser wallet found. Open this page in a wallet browser or install one to sign in.");
+    try {
+      const [address] = await wallet.request({ method: "eth_requestAccounts" });
+      const { message } = await api("/v1/auth/nonce", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address }) });
+      const signature = await wallet.request({ method: "personal_sign", params: [message, address] });
+      const r = await api("/v1/auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address, signature }) });
+      localStorage.setItem(SKEY, r.token);
+      showAccess(r);
+      say(`Signed in as <span class="mono">${esc(short(r.address))}</span>.`);
+    } catch (e) {
+      say(esc(e?.message || "Sign-in cancelled."));
+    }
+  });
+  const burnN = $("#burn-n");
+  burnN?.addEventListener("change", () => ($("#burn-amt").textContent = (BURN_PER * Number(burnN.value)).toLocaleString("en-US")));
+  $("#burn-go")?.addEventListener("click", async () => {
+    if (!wallet || !me?.address) return say("Sign in first.");
+    const n = Number(burnN.value);
+    const amount = BigInt(BURN_PER * n) * 10n ** 18n;
+    if (Number(me.balance) < BURN_PER * n) return say(`This wallet holds ${Math.floor(Number(me.balance)).toLocaleString("en-US")} $RIQ; ${(BURN_PER * n).toLocaleString("en-US")} needed.`);
+    const btn = $("#burn-go");
+    btn.disabled = true;
+    try {
+      await toChain();
+      const data = "0x42966c68" + amount.toString(16).padStart(64, "0");
+      const tx = await wallet.request({ method: "eth_sendTransaction", params: [{ from: me.address, to: window.AURIQ.ca, data }] });
+      say(`Burn sent ${txLink(tx)} · waiting for the chain…`);
+      for (let i = 0; i < 30; i++) {
+        await sleep(3000);
+        const r = await fetch("/v1/credits", { method: "POST", headers: { "content-type": "application/json", ...authHeader() }, body: JSON.stringify({ tx }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 202) continue;
+        if (j.access) showAccess(j.access);
+        say(r.ok ? `Burned ${Math.floor(Number(j.burned)).toLocaleString("en-US")} $RIQ · +${j.added} attempt${j.added === 1 ? "" : "s"} ${txLink(tx)}` : esc(j.error || `HTTP ${r.status}`));
+        return;
+      }
+      localStorage.setItem("auriq.pendingBurn", tx);
+      say(`The burn is not confirmed yet. It is saved and will be credited next time this page loads: ${txLink(tx)}`);
+    } catch (e) {
+      say(esc(e?.message || "Burn cancelled."));
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  refreshAccess();
 
   const callRow = (side) => {
     const t = side?.tx;
