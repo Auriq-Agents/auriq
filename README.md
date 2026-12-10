@@ -83,7 +83,7 @@ The house vault may only pay the house treasury: target and recipient are the ow
 
 ## Token fees
 
-$AURIQ launches on Pons v3: the token opens straight into a Uniswap v4 pool with locked liquidity, with no bonding curve. Its creator fee recipient is `AuriqFeeBurner`. Pons sweeps fees into its escrow on its own schedule. Anyone can call `run()` at most once per hour. It claims the escrow, sends 80% to the dev wallet [`0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60`](https://robinhoodchain.blockscout.com/address/0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60), and uses 20% to buy $AURIQ in its v4 pool and destroy it with `burn()`, so `totalSupply` goes down. A buy that cannot fill leaves the ETH in `burnReserve` for the next run.
+$RIQ launches on Pons v3: the token opens straight into a Uniswap v4 pool with locked liquidity, with no bonding curve. Its creator fee recipient is `AuriqFeeBurner`. Pons sweeps fees into its escrow on its own schedule. Anyone can call `run()` at most once per hour. It claims the escrow, sends 80% to the dev wallet [`0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60`](https://robinhoodchain.blockscout.com/address/0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60), and uses 20% to buy $RIQ in its v4 pool and destroy it with `burn()`, so `totalSupply` goes down. A buy that cannot fill leaves the ETH in `burnReserve` for the next run.
 
 There is no owner, pause or withdraw. The split, dev wallet and interval are fixed at deployment. `bind(token)` is one-time and only accepts the ETH-paired Pons v3 launch (factory `0x134216dE473810945cD63d6c874e7a5c42E64ced`) whose fee recipient is this contract; the hook and pool settings are read from the factory. Every run emits `Run` and `Burned`; [useauriq.com/token](https://useauriq.com/token/) lists them.
 

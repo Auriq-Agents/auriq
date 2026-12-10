@@ -23,7 +23,7 @@
       "source": "contracts/AuriqFeeBurner.sol",
       "constructorArgs": { "devWallet": "0x424c7a5545fb9d61De9664cEBb6f5DD4Ca21bE60" },
       "ponsFactory": "0x134216dE473810945cD63d6c874e7a5c42E64ced (Pons v3, no bonding curve)",
-      "split": "20% buy and burn $AURIQ in its Uniswap v4 pool, 80% dev wallet; run() permissionless, once per hour; no owner",
+      "split": "20% buy and burn $RIQ in its Uniswap v4 pool, 80% dev wallet; run() permissionless, once per hour; no owner",
       "compiler": "solc 0.8.24+commit.e11b9ed9, optimizer 200, viaIR, cancun",
       "sourcify": "https://repo.sourcify.dev/4663/0x141600b57aed02aa5166d69e2f21171fc175d5ef"
     },

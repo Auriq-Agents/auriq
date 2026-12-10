@@ -1,5 +1,5 @@
 (() => {
-  window.AURIQ = { ticker: "AURIQ", ca: "{CA}", chainId: 4663, origin: "https://useauriq.com" };
+  window.AURIQ = { ticker: "RIQ", ca: "{CA}", chainId: 4663, origin: "https://useauriq.com" };
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) =>
@@ -476,7 +476,7 @@
               <td>${txLink(r.tx)}</td></tr>`
           )
           .join("")
-      : `<tr><td class="empty" colspan="7">${d.token ? "No runs yet. The first run claims fees after the first trades." : "No burns yet. The burner binds to $AURIQ at launch."}</td></tr>`;
+      : `<tr><td class="empty" colspan="7">${d.token ? "No runs yet. The first run claims fees after the first trades." : "No burns yet. The burner binds to $RIQ at launch."}</td></tr>`;
     if (d.history == null) body.insertAdjacentHTML("beforeend", `<tr><td class="empty" colspan="7">Burn history is temporarily unavailable from Blockscout. Totals above are read from the contract.</td></tr>`);
   };
   const loadToken = async () => {

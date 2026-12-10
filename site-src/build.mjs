@@ -7,7 +7,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, "..", "site");
 const ORIGIN = "https://useauriq.com";
 const CA = /^0x[0-9a-fA-F]{40}$/.test(process.env.AURIQ_CA || "") ? process.env.AURIQ_CA : "{CA}";
-const TICKER = "AURIQ";
+const TICKER = "RIQ";
 const YEAR = "2026";
 const FACTORY = "0x8a65d5855ab07e5c1d32d58e7d5ea1c702c3ef9a";
 const FACTORY_SHORT = "0x8a65…ef9a";
@@ -512,7 +512,7 @@ GET  /v1/token`)}
 const tokenPage = page({
   path: "/token/",
   title: "Token · Auriq",
-  description: "$AURIQ creator fees go to an ownerless contract: 20% buys and burns $AURIQ every hour, 80% goes to the dev wallet. Every burn is listed live.",
+  description: "$RIQ creator fees go to an ownerless contract: 20% buys and burns $RIQ every hour, 80% goes to the dev wallet. Every burn is listed live.",
   body: `
 ${ph("Token", "Fees split onchain. Burns listed live.", `The Pons creator fee on $${TICKER} trades is paid to ${burnerLink}, a contract with no owner. Once an hour it claims the fees, buys $${TICKER} with 20% and burns it, and sends 80% to the dev wallet.`, `<span class="pill"><i></i>Sourcify verified · no owner · not audited</span>`)}
 <section class="body"><div class="wrap">
